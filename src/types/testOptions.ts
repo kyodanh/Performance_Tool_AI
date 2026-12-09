@@ -6,6 +6,9 @@ import {
   RangeTimingSchema,
   TimingSchema,
   ThinkTimeSchema,
+  ThinkTimeModeSchema,
+  PacingSchema,
+  RuntimeSettingsSchema,
   CommonOptionsSchema,
   SharedIterationsOptionsSchema,
   RampingVUsOptionsSchema,
@@ -47,3 +50,7 @@ export type LoadZoneItem = z.infer<typeof LoadZoneItemSchema>
 export type AvailableLoadZones = z.infer<typeof AvailableLoadZonesSchema>
 
 export type TestOptions = z.infer<typeof TestOptionsSchema>
+
+export type ThinkTimeMode = z.infer<typeof ThinkTimeModeSchema>
+export type Pacing = z.infer<typeof PacingSchema>
+export type RuntimeSettings = z.infer<typeof RuntimeSettingsSchema>

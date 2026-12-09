@@ -11,7 +11,20 @@ const KeyValueSchema = z.object({
   disabled: z.boolean().optional(),
 })
 
+// Postman's Authorization tab: set on the request, or inherited from the
+// folder or collection above it.
+const AuthEntrySchema = z.object({ key: z.string(), value: z.unknown() })
+const AuthSchema = z.object({
+  type: z.string(),
+  bearer: AuthEntrySchema.array().optional(),
+  apikey: AuthEntrySchema.array().optional(),
+  basic: AuthEntrySchema.array().optional(),
+})
+
+type Auth = z.infer<typeof AuthSchema>
+
 const CollectionSchema = z.object({
+  auth: AuthSchema.nullish(),
   // Parsed one by one below, so a single unsupported entry doesn't fail the file.
   item: z.array(z.unknown()),
   variable: KeyValueSchema.array().optional(),
@@ -29,6 +42,7 @@ const EnvironmentSchema = z.object({
 })
 
 const RequestSchema = z.object({
+  auth: AuthSchema.nullish(),
   method: z.string().optional(),
   header: KeyValueSchema.array().optional(),
   url: z.union([z.string(), z.object({ raw: z.string() })]),
@@ -53,8 +67,13 @@ type PostmanRequest = z.infer<typeof RequestSchema>
 
 export type PostmanVariables = Record<string, string>
 
+export type PostmanRequestData = ApiRequestFormData & {
+  /** The item's name in the collection, what a later sync matches on. */
+  name: string
+}
+
 export interface PostmanImport {
-  requests: ApiRequestFormData[]
+  requests: PostmanRequestData[]
   /**
    * Requests we can't turn into a valid one: an undefined `{{variable}}`, a
    * method k6 Studio doesn't support, or a body mode we can't reproduce
@@ -95,7 +114,13 @@ export function parsePostmanEnvironment(json: string): PostmanVariables | null {
  */
 export function parsePostman(
   json: string,
-  environment: PostmanVariables = {}
+  environment: PostmanVariables = {},
+  /**
+   * Set when syncing into an existing script: these variables (its
+   * correlation and test data names) stay `{name}` placeholders instead of
+   * taking Postman's stale values, and so does any variable left undefined.
+   */
+  keepVariables?: ReadonlySet<string>
 ): PostmanImport | null {
   const collection = parseJson(CollectionSchema, json)
 
@@ -109,24 +134,38 @@ export function parsePostman(
     ...enabled(collection.variable ?? []).map(
       ({ key, value = '' }) => [key, value] as const
     ),
-  ]
-  const resolve = (value: string) =>
-    variables.reduce(
+  ].filter(
+    // An empty value is one a script sets at run time (a token, an id), so
+    // when syncing it stays a placeholder like the script's own variables.
+    ([key, value]) =>
+      !keepVariables || (!keepVariables.has(key) && value !== '')
+  )
+  const resolve = (value: string) => {
+    const resolved = variables.reduce(
       (result, [key, replacement]) =>
         result.replaceAll(`{{${key}}}`, replacement),
       value
     )
 
-  const requests: ApiRequestFormData[] = []
+    return keepVariables
+      ? resolved.replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, '{$1}')
+      : resolved
+  }
+
+  const requests: PostmanRequestData[] = []
   let skipped = 0
 
-  for (const { request: entry, group } of collectRequests(collection.item)) {
-    const request = toApiRequest(entry, group, resolve)
+  for (const { request: entry, group, name, auth } of collectRequests(
+    collection.item,
+    DEFAULT_GROUP_NAME,
+    collection.auth ?? undefined
+  )) {
+    const request = toApiRequest(entry, group, resolve, auth)
 
     if (request === null) {
       skipped++
     } else {
-      requests.push(request)
+      requests.push({ ...request, name })
     }
   }
 
@@ -152,8 +191,9 @@ function parseJson<T>(schema: z.ZodType<T>, json: string): T | null {
 // shows up as `group()` calls in the script.
 function collectRequests(
   items: unknown,
-  group: string = DEFAULT_GROUP_NAME
-): Array<{ request: unknown; group: string }> {
+  group: string = DEFAULT_GROUP_NAME,
+  auth?: Auth
+): Array<{ request: unknown; group: string; name: string; auth?: Auth }> {
   if (!Array.isArray(items)) {
     return []
   }
@@ -163,14 +203,27 @@ function collectRequests(
       return []
     }
 
-    const { request, item: children, name } = item as Record<string, unknown>
+    const {
+      request,
+      item: children,
+      name,
+      auth: own,
+    } = item as Record<string, unknown>
 
-    const childGroup =
-      typeof name === 'string' && name.trim() !== '' ? name.trim() : group
+    const trimmed = typeof name === 'string' ? name.trim() : ''
+    const childGroup = trimmed || group
+    // A folder's own auth applies below it; `inherit` keeps the parent's.
+    const parsedAuth = AuthSchema.safeParse(own)
+    const childAuth =
+      parsedAuth.success && parsedAuth.data.type !== 'inherit'
+        ? parsedAuth.data
+        : auth
 
     return [
-      ...(request === undefined ? [] : [{ request, group }]),
-      ...collectRequests(children, childGroup),
+      ...(request === undefined
+        ? []
+        : [{ request, group, name: trimmed, auth }]),
+      ...collectRequests(children, childGroup, childAuth),
     ]
   })
 }
@@ -178,13 +231,20 @@ function collectRequests(
 function toApiRequest(
   entry: unknown,
   group: string,
-  resolve: (value: string) => string
+  resolve: (value: string) => string,
+  inherited?: Auth
 ): ApiRequestFormData | null {
   const parsed = RequestSchema.safeParse(entry)
 
   if (!parsed.success) {
     return null
   }
+
+  const auth =
+    parsed.data.auth && parsed.data.auth.type !== 'inherit'
+      ? parsed.data.auth
+      : inherited
+  const headers = withAuth(toHeaders(parsed.data, resolve), auth, resolve)
 
   const { method: rawMethod = 'GET', url, body } = parsed.data
   const method = HTTP_METHODS.find((known) => known === rawMethod.toUpperCase())
@@ -203,7 +263,7 @@ function toApiRequest(
     return {
       method,
       url: resolvedUrl,
-      headers: toHeaders(parsed.data, resolve),
+      headers,
       content: '',
       bodyType: 'form-data',
       formFields: toFormFields(body.formdata ?? [], resolve),
@@ -220,9 +280,57 @@ function toApiRequest(
   return {
     method,
     url: resolvedUrl,
-    headers: toHeaders(parsed.data, resolve),
+    headers,
     content,
     group,
+  }
+}
+
+function authValue(entries: Auth['bearer'], key: string) {
+  const value = entries?.find((entry) => entry.key === key)?.value
+
+  return typeof value === 'string' ? value : ''
+}
+
+/**
+ * Turns the Authorization tab into the header Postman would send. A header
+ * set by hand wins, like in Postman. ponytail: header auth only (bearer,
+ * basic, API key in header); OAuth and the rest are left to the request.
+ */
+function withAuth(
+  headers: Array<{ name: string; value: string }>,
+  auth: Auth | undefined,
+  resolve: (value: string) => string
+) {
+  const add = (name: string, value: string) =>
+    headers.some((header) => header.name.toLowerCase() === name.toLowerCase())
+      ? headers
+      : [...headers, { name, value }]
+
+  switch (auth?.type) {
+    case 'bearer':
+      return add(
+        'Authorization',
+        `Bearer ${resolve(authValue(auth.bearer, 'token'))}`
+      )
+
+    case 'basic': {
+      const user = resolve(authValue(auth.basic, 'username'))
+      const password = resolve(authValue(auth.basic, 'password'))
+
+      return add('Authorization', `Basic ${btoa(`${user}:${password}`)}`)
+    }
+
+    case 'apikey':
+      return authValue(auth.apikey, 'in') === 'query'
+        ? headers
+        : add(
+            authValue(auth.apikey, 'key'),
+            resolve(authValue(auth.apikey, 'value'))
+          )
+
+    default:
+      return headers
   }
 }
 
@@ -289,12 +397,16 @@ function toContent(
       return resolve(body?.raw ?? '')
 
     case 'urlencoded':
-      return enabled(body.urlencoded ?? [])
-        .map(
-          ({ key, value = '' }) =>
-            `${encodeURIComponent(key)}=${encodeURIComponent(resolve(value))}`
-        )
-        .join('&')
+      return (
+        enabled(body.urlencoded ?? [])
+          .map(
+            ({ key, value = '' }) =>
+              `${encodeURIComponent(key)}=${encodeURIComponent(resolve(value))}`
+          )
+          .join('&')
+          // A `{name}` placeholder is filled in by the script, not sent as is.
+          .replace(/%7B([A-Za-z0-9_]+)%7D/g, '{$1}')
+      )
 
     default:
       return null

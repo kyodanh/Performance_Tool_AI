@@ -4,9 +4,9 @@ import {
   Box,
   Button,
   Callout,
-  Checkbox,
   Flex,
   Heading,
+  Select,
   Spinner,
   Text,
   TextField,
@@ -98,8 +98,8 @@ export function EmptyState({ isLoading }: EmptyStateProps) {
     startRecording(url)
   }
 
-  const handleCaptureBrowserChange = (value: boolean | 'indeterminate') => {
-    setCaptureBrowser(value === true)
+  const handleRecordingModeChange = (value: string) => {
+    setCaptureBrowser(value === 'truclient')
   }
 
   const handleSelectURL = (url: string) => {
@@ -188,40 +188,45 @@ export function EmptyState({ isLoading }: EmptyStateProps) {
             />
           </div>
 
-          <BrowserEventsSection>
-            <Text as="label" size="2">
-              <Flex gap="2" align="center">
-                <Checkbox
-                  disabled={!canRecord}
-                  checked={captureBrowser}
-                  onCheckedChange={handleCaptureBrowserChange}
-                />
-                <span>Capture browser events</span>
-              </Flex>
-            </Text>
-          </BrowserEventsSection>
+          <RecordingModeSection>
+            <Select.Root
+              disabled={!canRecord}
+              value={captureBrowser ? 'truclient' : 'http'}
+              onValueChange={handleRecordingModeChange}
+            >
+              <Select.Trigger
+                css={css`
+                  width: 100%;
+                `}
+              />
+              <Select.Content>
+                <Select.Item value="http">HTTP request</Select.Item>
+                <Select.Item value="truclient">TruClient (browser)</Select.Item>
+              </Select.Content>
+            </Select.Root>
+          </RecordingModeSection>
         </Flex>
       </form>
     </Flex>
   )
 }
 
-interface BrowserEventsSectionProps {
+interface RecordingModeSectionProps {
   children: ReactNode
 }
 
-function BrowserEventsSection({ children }: BrowserEventsSectionProps) {
+function RecordingModeSection({ children }: RecordingModeSectionProps) {
   return (
     <Flex direction="column" gap="1">
       <Text size="2" weight="medium">
         <Flex align="center" gap="1">
-          <span>Browser Events</span>
+          <span>Recording mode</span>
           <Tooltip
             content={
               <>
-                This will enable capture of user interactions such as clicks and
-                navigation. Recordings with these events can later be used to
-                export a k6 browser script.
+                HTTP request: capture network traffic only, for an HTTP test.
+                TruClient: also capture user interactions such as clicks and
+                navigation, so the recording can become a browser test.
               </>
             }
           >
@@ -230,7 +235,7 @@ function BrowserEventsSection({ children }: BrowserEventsSectionProps) {
         </Flex>
       </Text>
       <Text size="1" as="p" color="gray" mb="1">
-        Record user interactions in the browser alongside network requests.
+        Choose what this recording will be used for.
       </Text>
       <Box>{children}</Box>
     </Flex>

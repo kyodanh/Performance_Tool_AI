@@ -27,6 +27,11 @@ export async function initEventTracking() {
 }
 
 export function trackEvent(event: UsageEvent) {
+  // Dev never creates the installation ID file (see initEventTracking)
+  if (process.env.NODE_ENV === 'development') {
+    return
+  }
+
   if (!k6StudioState.appSettings.telemetry.usageReport) {
     return
   }
@@ -49,11 +54,6 @@ async function sendEvent(event: UsageEventWithMetadata) {
   const serializedEvent = {
     ...event,
     payload: JSON.stringify(payloadWithLoginState),
-  }
-
-  if (process.env.NODE_ENV === 'development') {
-    console.log(serializedEvent)
-    return
   }
 
   const response = await fetch(TRACKING_URL, {

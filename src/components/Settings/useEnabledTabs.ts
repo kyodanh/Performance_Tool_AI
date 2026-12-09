@@ -4,6 +4,7 @@ import { useFeaturesStore } from '@/store/features'
 import { Feature } from '@/types/features'
 
 import { AppearanceSettings } from './AppearanceSettings'
+import { ClaudeCodeSettings } from './ClaudeCodeSettings'
 import { ErrorAnalysisProviderSettings } from './ErrorAnalysisProviderSettings'
 import { LogsSettings } from './LogsSettings'
 import { ProxySettings } from './ProxySettings'
@@ -50,6 +51,11 @@ const TABS: Array<{
     label: 'AI Provider',
     value: 'aiProvider',
     component: ErrorAnalysisProviderSettings,
+  },
+  {
+    label: 'Claude Code',
+    value: 'claudeCode',
+    component: ClaudeCodeSettings,
   },
   // Example of a feature-toggle controlled tab
   // {

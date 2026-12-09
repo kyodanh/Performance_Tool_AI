@@ -3,8 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { RampingStageSchema } from '@/schemas/generator'
 
 import {
-  DEFAULT_SCHEDULE,
+  defaultSchedule,
   parseHms,
+  planSchedule,
+  Schedule,
   scheduleToProfile,
   toK6Duration,
 } from './schedule'
@@ -46,38 +48,90 @@ describe('toK6Duration', () => {
   })
 })
 
+const gradual = (stepVus: number, stepEvery: string) =>
+  ({ mode: 'gradual', stepVus, stepEvery }) as const
+const now = { mode: 'simultaneous', stepVus: 1, stepEvery: '00:00:15' } as const
+const runFor = (value: string) =>
+  ({ type: 'duration', mode: 'runFor', runFor: value }) as const
+
 describe('scheduleToProfile', () => {
-  it('starts all VUs at once and holds them', () => {
-    expect(scheduleToProfile(DEFAULT_SCHEDULE)).toMatchObject({
+  it('starts all VUs at once, holds them and stops them', () => {
+    expect(scheduleToProfile(defaultSchedule(100))).toMatchObject({
       executor: 'ramping-vus',
       stages: [
         { duration: '0s', target: 100 },
         { duration: '5m', target: 100 },
+        { duration: '0s', target: 0 },
       ],
     })
   })
 
-  it('turns a stepped start into a linear ramp of the same length', () => {
+  it('steps a gradual start like the Controller: first batch at once', () => {
     expect(
-      scheduleToProfile({
-        ...DEFAULT_SCHEDULE,
-        vus: 50,
-        startMode: 'gradual',
-        stepVus: 5,
-        stepEvery: '00:00:10',
-      })
+      scheduleToProfile([
+        { type: 'start', vus: 25, ...gradual(10, '00:00:15') },
+      ])
     ).toMatchObject({
-      // 10 steps of 10s
       stages: [
-        { duration: '1m40s', target: 50 },
-        { duration: '5m', target: 50 },
+        { duration: '0s', target: 10 },
+        { duration: '15s', target: 10 },
+        { duration: '0s', target: 20 },
+        { duration: '15s', target: 20 },
+        { duration: '0s', target: 25 },
       ],
     })
+  })
+
+  it('ramps linearly once a staircase gets too long for the CLI', () => {
+    expect(
+      scheduleToProfile([
+        { type: 'start', vus: 100, ...gradual(1, '00:00:01') },
+      ])
+    ).toMatchObject({ stages: [{ duration: '1m39s', target: 100 }] })
   })
 
   it('runs one iteration per VU when running until completion', () => {
     expect(
-      scheduleToProfile({ ...DEFAULT_SCHEDULE, durationMode: 'completion' })
+      scheduleToProfile([
+        { type: 'start', vus: 100, ...now },
+        { type: 'duration', mode: 'completion', runFor: '00:05:00' },
+      ])
     ).toEqual({ executor: 'shared-iterations', vus: 100, iterations: 100 })
+  })
+})
+
+describe('planSchedule', () => {
+  it('times a multi-step real-world schedule', () => {
+    const schedule: Schedule = [
+      { type: 'start', vus: 50, ...gradual(10, '00:00:15') },
+      runFor('00:05:00'),
+      { type: 'start', vus: 150, ...now },
+      runFor('00:03:00'),
+      { type: 'stop', vus: 150, ...now },
+      runFor('00:05:00'),
+      { type: 'stop', vus: 'all', ...now },
+    ]
+
+    const plan = planSchedule(schedule)
+
+    expect(plan.rows).toEqual([
+      { at: 0, vus: 50 },
+      { at: 60, vus: 50 },
+      { at: 360, vus: 200 },
+      { at: 360, vus: 200 },
+      { at: 540, vus: 50 },
+      { at: 540, vus: 50 },
+      { at: 840, vus: 0 },
+    ])
+    expect(plan.peak).toBe(200)
+  })
+
+  it('never stops more VUs than are running', () => {
+    expect(
+      planSchedule([
+        { type: 'start', vus: 5, ...now },
+        { type: 'stop', vus: 50, ...now },
+      ]).rows.at(-1)
+    ).toEqual({ at: 0, vus: 0 })
   })
 })

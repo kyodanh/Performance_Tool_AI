@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
 
+import { DEFAULT_RUNTIME_SETTINGS } from '@/schemas/generator'
 import { ProxyData } from '@/types'
 import { GeneratorFileData } from '@/types/generator'
 import { exhaustive } from '@/utils/typescript'
@@ -47,6 +48,7 @@ export const useGeneratorStore = create<GeneratorStore>()(
         rendezvous,
         loops,
         httpTimeout,
+        runtime,
       },
       testData: { variables, files },
       recordingPath,
@@ -59,9 +61,11 @@ export const useGeneratorStore = create<GeneratorStore>()(
       groupMoves,
       groupRenames,
       groupOrder,
+      requestOrder,
       includeStaticAssets,
       scriptName,
       wizardUsed,
+      postman,
     }) =>
       set((state) => {
         state.selectedRuleId = null
@@ -74,6 +78,7 @@ export const useGeneratorStore = create<GeneratorStore>()(
         state.loadZones = cloud.loadZones
         state.thresholds = thresholds
         state.httpTimeout = httpTimeout
+        state.runtime = runtime ?? DEFAULT_RUNTIME_SETTINGS
         state.executor = loadProfile.executor
         switch (loadProfile.executor) {
           case 'ramping-vus':
@@ -93,6 +98,7 @@ export const useGeneratorStore = create<GeneratorStore>()(
         state.recordingPath = recordingPath
         state.allowlist = allowlist
         state.manualRequests = manualRequests
+        state.postman = postman
         // Older generator files predate the field, and so does any main
         // process still running from before it existed.
         state.excludedRequests = excludedRequests ?? []
@@ -101,6 +107,7 @@ export const useGeneratorStore = create<GeneratorStore>()(
         state.groupMoves = groupMoves ?? {}
         state.groupRenames = groupRenames ?? {}
         state.groupOrder = groupOrder ?? []
+        state.requestOrder = requestOrder ?? []
         state.emptyGroups = []
 
         state.includeStaticAssets = includeStaticAssets

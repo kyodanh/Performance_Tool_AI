@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { ManualRequestSchema } from './manualRequests'
+import { ManualRequestSchema, PostmanLinkSchema } from './manualRequests'
 import { TestRuleSchema } from './rules'
 import { TestDataSchema } from './testData'
 import { TestOptionsSchema } from './testOptions'
@@ -35,11 +35,15 @@ export const GeneratorFileDataSchema = z.object({
   // The order groups run in, by name. Groups left out of the list follow the
   // order their requests have in the recording.
   groupOrder: z.string().array().default([]),
+  // The order requests run in, by occurrence key (`METHOD URL#n`) for recorded
+  // requests and by id for manual ones. Requests left out keep recording order.
+  requestOrder: z.string().array().default([]),
   includeStaticAssets: z.boolean(),
   scriptName: z.string().default('my-script.js'),
   // True when the test setup wizard configured this generator, either at
   // creation or by re-running it later. Used for adoption reporting.
   wizardUsed: z.boolean().default(false),
+  postman: PostmanLinkSchema.optional(),
 })
 
 export type GeneratorSchema = z.infer<typeof GeneratorFileDataSchema>

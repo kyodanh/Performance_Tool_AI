@@ -1,5 +1,10 @@
 import { ProxyData } from '@/types'
-import { FixedTiming, ThinkTime, Timing } from '@/types/testOptions'
+import {
+  FixedTiming,
+  ThinkTime,
+  ThinkTimeMode,
+  Timing,
+} from '@/types/testOptions'
 
 export const createFixedTiming = (value = 1): FixedTiming => ({
   type: 'fixed',
@@ -106,4 +111,70 @@ export function findRequestOverride<T>(
     overrides[occurrenceKey] ??
     (occurrenceKey.endsWith('#0') ? overrides[requestKey(request)] : undefined)
   )
+}
+
+/**
+ * One think time with VuGen's runtime-settings mode applied: ignored (a null
+ * fixed timing, which emits no sleep), multiplied, or turned into a random
+ * percentage of itself.
+ */
+function applyMode(timing: Timing, mode: ThinkTimeMode): Timing {
+  const scale = (factor: number) => (value: number) =>
+    Math.round(value * factor * 1000) / 1000
+
+  switch (mode.type) {
+    case 'replay':
+      return timing
+    case 'ignore':
+      return { type: 'fixed', value: null }
+    case 'multiply': {
+      const by = scale(mode.factor)
+
+      return timing.type === 'fixed'
+        ? {
+            type: 'fixed',
+            value: timing.value === null ? null : by(timing.value),
+          }
+        : {
+            type: 'range',
+            value: { min: by(timing.value.min), max: by(timing.value.max) },
+          }
+    }
+    case 'random': {
+      const low = scale(mode.min / 100)
+      const high = scale(mode.max / 100)
+      const [min, max] =
+        timing.type === 'fixed'
+          ? [timing.value ?? 0, timing.value ?? 0]
+          : [timing.value.min, timing.value.max]
+
+      return { type: 'range', value: { min: low(min), max: high(max) } }
+    }
+  }
+}
+
+/**
+ * The think time the script and the exports actually emit — the one the user
+ * set, global and per request, run through the runtime-settings mode.
+ */
+export function effectiveThinkTime(
+  thinkTime: ThinkTime,
+  mode: ThinkTimeMode = { type: 'replay' }
+): ThinkTime {
+  if (mode.type === 'replay') {
+    return thinkTime
+  }
+
+  return {
+    ...thinkTime,
+    timing: applyMode(thinkTime.timing, mode),
+    overrides:
+      thinkTime.overrides &&
+      Object.fromEntries(
+        Object.entries(thinkTime.overrides).map(([key, timing]) => [
+          key,
+          applyMode(timing, mode),
+        ])
+      ),
+  }
 }

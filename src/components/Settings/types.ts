@@ -7,3 +7,4 @@ export type SettingsTabValue =
   | 'workspace'
   | 'logs'
   | 'aiProvider'
+  | 'claudeCode'

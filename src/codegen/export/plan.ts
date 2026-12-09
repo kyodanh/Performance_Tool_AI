@@ -10,7 +10,11 @@ import { Variable } from '@/types/testData'
 import { TestOptions, ThinkTime, Timing } from '@/types/testOptions'
 import { groupProxyData } from '@/utils/groups'
 import * as path from '@/utils/path'
-import { requestKey, resolveThinkTime } from '@/utils/thinkTime'
+import {
+  effectiveThinkTime,
+  requestKey,
+  resolveThinkTime,
+} from '@/utils/thinkTime'
 
 import { isBinaryContent } from '../codegen'
 import {
@@ -80,6 +84,10 @@ export function buildExportPlan({
 }: BuildExportPlanParams): ExportPlan {
   const warnings: string[] = []
   const enabledRules = generator.rules.filter((rule) => rule.enabled)
+  const thinkTime = effectiveThinkTime(
+    generator.options.thinkTime,
+    generator.options.runtime?.thinkTimeMode
+  )
 
   const { requestSnippetSchemas, ruleInstances, affectedRequestIds } =
     applyRules(
@@ -126,7 +134,7 @@ export function buildExportPlan({
         assertions: response
           ? collectAssertions(verificationRules, request.url, response)
           : [],
-        thinkTime: resolveThinkTime(generator.options.thinkTime, data),
+        thinkTime: resolveThinkTime(thinkTime, data),
         rendezvous: generator.options.rendezvous[requestKey(data)] === true,
       }
     }
@@ -146,9 +154,22 @@ export function buildExportPlan({
     }
   }
 
+  // ponytail: VuGen keeps both in default.cfg, which the export does not write.
+  const runtime = generator.options.runtime
+  if (runtime && runtime.pacing.type !== 'none') {
+    warnings.push(
+      'Pacing was not exported — set it in the tool runtime settings.'
+    )
+  }
+  if (runtime?.continueOnError) {
+    warnings.push(
+      '"Continue on error" was not exported — set it in the tool runtime settings.'
+    )
+  }
+
   return {
     load: generator.options.loadProfile,
-    thinkTime: generator.options.thinkTime,
+    thinkTime,
     httpTimeout: generator.options.httpTimeout,
     variables: generator.testData.variables.filter(({ name }) => name),
     dataFiles: generator.testData.files.map(({ name }) => path.name(name)),

@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { Agent } from 'undici'
 
 import { Cookie, Header } from '@/types'
 import { isBinaryContent, isByteString } from '@/utils/format'
@@ -13,6 +14,15 @@ import {
 } from './types'
 
 const REQUEST_TIMEOUT = 30_000
+
+// Upstream proxy mode already applies `sslInsecure` via the global dispatcher.
+const insecureAgent = new Agent({ connect: { rejectUnauthorized: false } })
+
+function getDispatcher() {
+  const { mode, sslInsecure } = k6StudioState.appSettings.proxy
+
+  return sslInsecure && mode === 'regular' ? insecureAgent : undefined
+}
 
 export function initialize() {
   ipcMain.handle(
@@ -38,6 +48,8 @@ export function initialize() {
               ? undefined
               : await toBody(content),
           signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+          // @ts-expect-error Node's fetch accepts an undici dispatcher.
+          dispatcher: getDispatcher(),
         })
 
         const responseContent = await response.text()

@@ -21,7 +21,7 @@ curl -s -m 2 http://127.0.0.1:9224/json/version
 ## 2. Mở Chrome
 
 ```bash
-scripts/launch-recorder-chrome.sh <url>
+~/.claude/skills/record-flow/launch-recorder-chrome.sh <url>
 ```
 
 In ra `proxy :<port>  cdp :9224  profile <dir>`. Profile là thư mục tạm mới mỗi lần → không dính cookie từ Chrome thật, và luôn phải login lại.

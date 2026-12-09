@@ -1,3 +1,4 @@
+import { arrayMove } from '@dnd-kit/sortable'
 import { Box, Button, Flex, ScrollArea } from '@radix-ui/themes'
 import { GlobeIcon, Undo2Icon } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
@@ -11,10 +12,12 @@ import { useApplyRules } from '@/store/generator/hooks/useApplyRules'
 import { useHighlightRequestChanges } from '@/store/generator/hooks/useHighlightRequestChanges'
 import { Group, ProxyData } from '@/types'
 import { sortByGroupOrder } from '@/utils/groups'
+import { exclusionKeys } from '@/utils/thinkTime'
 
 import {
   AddRequestButton,
   ImportPostmanButton,
+  PostmanSyncButton,
   ImportVuGenButton,
 } from '../../ApiRequest'
 import { RecordingSelector } from '../../RecordingSelector'
@@ -80,6 +83,7 @@ export function RequestList({
   const groupOrder = useGeneratorStore((state) => state.groupOrder)
   const setGroupOrder = useGeneratorStore((state) => state.setGroupOrder)
   const removeGroup = useGeneratorStore((state) => state.removeGroup)
+  const setRequestOrder = useGeneratorStore((state) => state.setRequestOrder)
   const renameGroup = useGeneratorStore((state) => state.renameGroup)
 
   // Groups are derived from the requests, so which one is being renamed can't
@@ -146,13 +150,42 @@ export function RequestList({
     [requests]
   )
 
+  // Saves the whole listed order, keyed the way the selector sorts by:
+  // occurrence key for recorded requests, id for manual ones.
+  const handleMoveRequest = useCallback(
+    (activeId: string, overId: string) => {
+      const ids = requests.map((request) => request.id)
+      const from = ids.indexOf(activeId)
+      const to = ids.indexOf(overId)
+
+      if (from === -1 || to === -1) {
+        return
+      }
+
+      const recorded = useGeneratorStore.getState().requests
+      const keys = exclusionKeys(recorded)
+      const keyById = new Map(recorded.map((r, index) => [r.id, keys[index]!]))
+
+      setRequestOrder(
+        arrayMove(ids, from, to).map((id) => keyById.get(id) ?? id)
+      )
+    },
+    [requests, setRequestOrder]
+  )
+
   const listContext = useMemo(
     () => ({
       selectedRuleInstance,
       originalRequests,
       disabledRequestIds,
+      onMoveRequest: handleMoveRequest,
     }),
-    [selectedRuleInstance, originalRequests, disabledRequestIds]
+    [
+      selectedRuleInstance,
+      originalRequests,
+      disabledRequestIds,
+      handleMoveRequest,
+    ]
   )
 
   if (recordingError !== null && !hasManualRequests) {
@@ -177,6 +210,7 @@ export function RequestList({
             <RecordingSelector onChangeRecording={onChangeRecording} />
             <AddRequestButton variant="soft" />
             <ImportPostmanButton variant="soft" />
+            <PostmanSyncButton variant="soft" />
             <ImportVuGenButton variant="soft" />
           </Flex>
         }

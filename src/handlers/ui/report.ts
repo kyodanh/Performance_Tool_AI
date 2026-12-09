@@ -62,7 +62,6 @@ async function printToFile(payload: ExportReportPayload, filePath: string) {
       printBackground: true,
       displayHeaderFooter: true,
       margins: {
-        marginType: 'custom',
         // The header carries three stacked lines, so it needs more room than a
         // single-line stamp would.
         top: 0.85,

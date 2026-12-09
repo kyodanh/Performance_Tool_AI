@@ -48,9 +48,18 @@ export function TableRow({
   isSelected,
   children,
   dimmed = false,
-}: RowProps & { children: React.ReactNode; dimmed?: boolean }) {
+  ref,
+  style,
+}: RowProps & {
+  children: React.ReactNode
+  dimmed?: boolean
+  ref?: React.Ref<HTMLTableRowElement>
+  style?: React.CSSProperties
+}) {
   return (
     <Table.Row
+      ref={ref}
+      style={style}
       onClick={() => onSelectRequest(data)}
       css={{
         opacity: dimmed ? 0.5 : undefined,

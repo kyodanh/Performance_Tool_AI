@@ -29,6 +29,17 @@ describe('selectFilteredRequests', () => {
     includeStaticAssets: true,
   })
 
+  it('runs requests in the dragged order, recorded by occurrence and manual by id', () => {
+    const manual = createProxyData({ id: 'm1' })
+    const result = selectFilteredRequests({
+      ...state,
+      manualRequests: [manual],
+      requestOrder: ['m1', 'POST http://example.com/api/graphql#1'],
+    })
+
+    expect(result.map((data) => data.id)).toEqual(['m1', '2', '1'])
+  })
+
   it('applies an edit to the edited occurrence only', () => {
     const result = selectFilteredRequests({
       ...state,

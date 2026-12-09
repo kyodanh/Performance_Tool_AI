@@ -112,6 +112,7 @@ describe('Code generation', () => {
             disabledRequests: [],
             groupRenames: {},
             groupOrder: [],
+            requestOrder: [],
             recordingPath: 'test',
             options: {
               loadProfile: {
@@ -218,6 +219,7 @@ describe('Code generation', () => {
       disabledRequests: [],
       groupRenames: {},
       groupOrder: [],
+      requestOrder: [],
       recordingPath: 'test',
       options: {
         loadProfile: {

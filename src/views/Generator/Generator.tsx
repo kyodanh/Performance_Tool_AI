@@ -21,6 +21,7 @@ import { useToast } from '@/store/ui/useToast'
 import { StudioFile, ProxyData } from '@/types'
 import { GeneratorFileData } from '@/types/generator'
 
+import { usePostmanSync } from './ApiRequest'
 import {
   useGeneratorLayout,
   useIsGeneratorDirty,
@@ -137,7 +138,26 @@ export function Generator({ file, content }: GeneratorProps) {
 
   useEffect(() => {
     setGeneratorFile(content.data)
+    // Reloaded from disk (e.g. after Claude fixed the file): that is now the
+    // saved state, not an unsaved edit.
+    setSavedData(content.data)
   }, [content.data, setGeneratorFile])
+
+  // A connected Postman collection is pulled once per open, so an API fixed
+  // in Postman reaches the script without anyone re-importing it.
+  const { sync: syncPostman } = usePostmanSync()
+  const postmanSyncedPath = useRef<string | null>(null)
+
+  useEffect(() => {
+    const link = content.data.postman
+
+    if (!link || postmanSyncedPath.current === filePath) {
+      return
+    }
+
+    postmanSyncedPath.current = filePath
+    void syncPostman(link, { quiet: true })
+  }, [content.data, filePath, syncPostman])
 
   // Declared after the effect above so the load itself is not undoable.
   const handleEditAction = useGeneratorHistory(content.data)

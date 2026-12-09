@@ -10,6 +10,7 @@ const RESOURCE_INDEX = {
   'k6-testing-shim': 'k6-testing.js',
   'load-generator-joiner-sh': 'loadGenerator/join.sh',
   'load-generator-joiner-ps1': 'loadGenerator/join.ps1',
+  'claude-skills': 'claude-skills',
 }
 
 export type ResourceName = keyof typeof RESOURCE_INDEX

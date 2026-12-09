@@ -17,6 +17,7 @@ import { isNodeJsErrnoException } from './typescript'
 export { createReadStream, createWriteStream, readFileSync } from 'fs'
 export {
   copyFile,
+  cp,
   readFile,
   rename,
   stat,

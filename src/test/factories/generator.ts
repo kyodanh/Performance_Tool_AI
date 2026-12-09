@@ -1,6 +1,9 @@
 import { vi } from 'vitest'
 
-import { DEFAULT_HTTP_TIMEOUT } from '@/schemas/generator'
+import {
+  DEFAULT_HTTP_TIMEOUT,
+  DEFAULT_RUNTIME_SETTINGS,
+} from '@/schemas/generator'
 import { GeneratorStore } from '@/store/generator'
 import { GeneratorFileData } from '@/types/generator'
 
@@ -13,6 +16,7 @@ export function createGeneratorData(
     groupMoves: {},
     groupRenames: {},
     groupOrder: [],
+    requestOrder: [],
     includeStaticAssets: false,
     options: {
       loadProfile: {
@@ -63,6 +67,8 @@ export function createGeneratorState(
     },
     httpTimeout: DEFAULT_HTTP_TIMEOUT,
     setHttpTimeout: vi.fn(),
+    runtime: DEFAULT_RUNTIME_SETTINGS,
+    setRuntime: vi.fn(),
     addRule: vi.fn(),
     setRules: vi.fn(),
     cloneRule: vi.fn(),
@@ -108,6 +114,10 @@ export function createGeneratorState(
 
     requests: [],
     manualRequests: [],
+    postman: undefined,
+    applyPostmanSync: vi.fn(),
+    setPostman: vi.fn(),
+    clearPostmanChanges: vi.fn(),
     addManualRequest: vi.fn(),
     replaceImportedRequests: vi.fn(),
     updateManualRequest: vi.fn(),
@@ -126,7 +136,9 @@ export function createGeneratorState(
     clearRequestGroup: vi.fn(),
     emptyGroups: [],
     groupOrder: [],
+    requestOrder: [],
     setGroupOrder: vi.fn(),
+    setRequestOrder: vi.fn(),
     addGroup: vi.fn(),
     renameGroup: vi.fn(),
     removeGroup: vi.fn(),
