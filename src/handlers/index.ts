@@ -4,6 +4,7 @@ import * as auth from './auth'
 import * as browser from './browser'
 import * as browserRemote from './browserRemote'
 import * as browserTest from './browserTest'
+import * as claude from './claude'
 import * as cloud from './cloud'
 import * as dataFiles from './dataFiles'
 import * as fs from './fs'
@@ -12,6 +13,7 @@ import * as har from './har'
 import * as httpRequest from './httpRequest'
 import * as loadGenerator from './loadGenerator'
 import * as log from './log'
+import * as postman from './postman'
 import * as proxy from './proxy'
 import * as script from './script'
 import * as settings from './settings'
@@ -36,4 +38,6 @@ export function initialize() {
   log.initialize()
   app.initialize()
   ai.initialize()
+  claude.initialize()
+  postman.initialize()
 }

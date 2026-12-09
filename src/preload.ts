@@ -6,6 +6,7 @@ import * as auth from './handlers/auth/preload'
 import * as browser from './handlers/browser/preload'
 import * as browserRemote from './handlers/browserRemote/preload'
 import * as browserTest from './handlers/browserTest/preload'
+import * as claude from './handlers/claude/preload'
 import * as cloud from './handlers/cloud/preload'
 import * as data from './handlers/dataFiles/preload'
 import * as fs from './handlers/fs/preload'
@@ -14,6 +15,7 @@ import * as har from './handlers/har/preload'
 import * as httpRequest from './handlers/httpRequest/preload'
 import * as loadGenerator from './handlers/loadGenerator/preload'
 import * as log from './handlers/log/preload'
+import * as postman from './handlers/postman/preload'
 import * as proxy from './handlers/proxy/preload'
 import * as script from './handlers/script/preload'
 import * as settings from './handlers/settings/preload'
@@ -37,7 +39,9 @@ const studio = {
   browserRemote,
   cloud,
   ai,
+  claude,
   loadGenerator,
+  postman,
   fs,
   platform: process.platform,
 } as const

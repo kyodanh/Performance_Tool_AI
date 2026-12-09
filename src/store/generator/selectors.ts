@@ -49,7 +49,7 @@ type RequestFilterState = Pick<
   | 'groupOrder'
 > &
   // Optional so generators saved before the field still filter.
-  Partial<Pick<GeneratorStore, 'disabledRequests'>>
+  Partial<Pick<GeneratorStore, 'disabledRequests' | 'requestOrder'>>
 
 /** The requests that run: what the script, exports and rules are built from. */
 export function selectFilteredRequests(state: RequestFilterState) {
@@ -118,10 +118,17 @@ function filterRequests(state: RequestFilterState, includeDisabled: boolean) {
 
   // Manual requests skip the allowlist and static asset filters, they were
   // added on purpose so they always belong in the script.
-  const requests = [
-    ...recordedRequests,
-    ...state.manualRequests.filter((request) => !disabled.has(request.id)),
-  ]
+  const manualRequests = state.manualRequests.filter(
+    (request) => !disabled.has(request.id)
+  )
+  const requests = sortByRequestOrder(
+    [...recordedRequests, ...manualRequests],
+    [
+      ...filtered.map(({ occurrenceKey }) => occurrenceKey),
+      ...manualRequests.map(({ id }) => id),
+    ],
+    state.requestOrder ?? []
+  )
 
   // Sorting here rather than in the view so the script, the exports and the
   // request list all run the groups in the same order.
@@ -143,6 +150,7 @@ export function selectGeneratorData(state: GeneratorStore): GeneratorFileData {
     thresholds,
     loadZones,
     httpTimeout,
+    runtime,
     variables,
     files,
     recordingPath,
@@ -155,9 +163,11 @@ export function selectGeneratorData(state: GeneratorStore): GeneratorFileData {
     groupMoves,
     groupRenames,
     groupOrder,
+    requestOrder,
     includeStaticAssets,
     scriptName,
     wizardUsed,
+    postman,
   } = state
 
   return {
@@ -174,6 +184,7 @@ export function selectGeneratorData(state: GeneratorStore): GeneratorFileData {
       loops,
       thresholds,
       httpTimeout,
+      runtime,
       cloud: { loadZones },
     },
     testData: { variables, files },
@@ -186,9 +197,11 @@ export function selectGeneratorData(state: GeneratorStore): GeneratorFileData {
     groupMoves,
     groupRenames,
     groupOrder,
+    requestOrder,
     includeStaticAssets,
     scriptName,
     wizardUsed,
+    ...(postman && { postman }),
   }
 }
 
@@ -241,4 +254,25 @@ export function selectSelectedRuleIndex(state: GeneratorStore) {
   return state.rules
     .filter((rule) => rule.type === selectedRule.type)
     .findIndex((rule) => rule.id === state.selectedRuleId)
+}
+
+/**
+ * Orders requests by `requestOrder`, the keys saved when a request was dragged
+ * (occurrence key for recorded requests, id for manual ones). Requests missing
+ * from it keep their place relative to each other, after the ordered ones.
+ */
+function sortByRequestOrder<T>(items: T[], keys: string[], order: string[]) {
+  if (order.length === 0) {
+    return items
+  }
+
+  const rank = new Map(order.map((key, index) => [key, index]))
+
+  return items
+    .map((item, index) => ({
+      item,
+      rank: rank.get(keys[index]!) ?? order.length,
+    }))
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ item }) => item)
 }

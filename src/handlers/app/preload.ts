@@ -5,7 +5,7 @@ import { SystemMetrics } from '@/types/systemMetrics'
 
 import { createListener } from '../utils'
 
-import { AppHandler } from './types'
+import { AppHandler, InstallClaudeSkillsResult } from './types'
 
 export const platform = process.platform
 
@@ -27,6 +27,12 @@ export function trackEvent(event: UsageEvent) {
 
 export function getSystemMetrics() {
   return ipcRenderer.invoke(AppHandler.SystemMetrics) as Promise<SystemMetrics>
+}
+
+export function installClaudeSkills() {
+  return ipcRenderer.invoke(
+    AppHandler.InstallClaudeSkills
+  ) as Promise<InstallClaudeSkillsResult>
 }
 
 let pendingDeepLink: string | null = null

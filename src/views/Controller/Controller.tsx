@@ -10,7 +10,11 @@ import { LoadProfileExecutorOptions } from '@/types/testOptions'
 import { K6TestOptions } from '@/utils/k6/schema'
 import * as path from '@/utils/path'
 
-import { loadGeneratorTest } from './Controller.utils'
+import {
+  loadBrowserTest,
+  loadGeneratorTest,
+  renderBrowserTest,
+} from './Controller.utils'
 
 interface ControllerTest {
   path: string
@@ -18,6 +22,8 @@ interface ControllerTest {
   options: K6TestOptions
   /** The generator's own load profile, used to seed the schedule form. */
   profile?: LoadProfileExecutorOptions
+  /** Browser tests re-render with the chosen profile instead of CLI flags. */
+  renderContent?: (profile: LoadProfileExecutorOptions) => Promise<string>
 }
 
 export function Controller() {
@@ -30,7 +36,11 @@ export function Controller() {
 
     const key = path.key(filePath)
 
-    return state.generators.get(key) ?? state.scripts.get(key)
+    return (
+      state.generators.get(key) ??
+      state.browserTests.get(key) ??
+      state.scripts.get(key)
+    )
   })
 
   // A generator has no script on disk, so its k6 script is rendered here and
@@ -55,6 +65,19 @@ export function Controller() {
           content,
           options: {},
           profile: loadProfile,
+        }
+      }
+
+      if (file.type === 'browser-test') {
+        const browserTest = await loadBrowserTest(file.path)
+        const loadProfile = browserTest.options.loadProfile
+
+        return {
+          path: await window.studio.fs.getTempScriptPath(),
+          content: await renderBrowserTest(browserTest, loadProfile),
+          options: {},
+          profile: loadProfile,
+          renderContent: (profile) => renderBrowserTest(browserTest, profile),
         }
       }
 
@@ -96,6 +119,7 @@ export function Controller() {
             name={file.displayName}
             options={test?.options ?? {}}
             profile={test?.profile}
+            renderContent={test?.renderContent}
           />
         )}
       </Flex>

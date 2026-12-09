@@ -5,6 +5,7 @@ import { trackEvent } from '@/services/usageTracking'
 import { UsageEvent } from '@/services/usageTracking/types'
 import { browserWindowFromEvent } from '@/utils/electron'
 
+import { installClaudeSkills } from './claudeSkills'
 import { getSystemMetrics } from './systemMetrics'
 import { AppHandler } from './types'
 
@@ -32,4 +33,6 @@ export function initialize() {
   })
 
   ipcMain.handle(AppHandler.SystemMetrics, () => getSystemMetrics())
+
+  ipcMain.handle(AppHandler.InstallClaudeSkills, () => installClaudeSkills())
 }

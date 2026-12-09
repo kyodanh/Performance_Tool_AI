@@ -11,8 +11,7 @@ import {
 } from '@/store/generator'
 
 import { HTTP_METRICS_CONFIG } from './httpThresholdMetrics'
-import { HttpTimeout } from './HttpTimeout'
-import { ThinkTime } from './ThinkTime'
+import { RuntimeSettings } from './RuntimeSettings'
 
 export function TestOptions() {
   const loadProfile = useGeneratorStore(
@@ -34,7 +33,7 @@ export function TestOptions() {
           Test options
         </Button>
       }
-      tabs={['loadProfile', 'thresholds', 'thinkTime', 'http', 'loadZones']}
+      tabs={['loadProfile', 'thresholds', 'runtime', 'loadZones']}
       loadProfile={{
         value: loadProfile,
         onChange: setLoadProfile,
@@ -47,8 +46,7 @@ export function TestOptions() {
         resolver: zodResolver(ThresholdDataSchema),
       }}
       loadZones={{ value: loadZones, onChange: setLoadZones }}
-      thinkTime={{ content: <ThinkTime /> }}
-      http={{ content: <HttpTimeout /> }}
+      runtime={{ content: <RuntimeSettings /> }}
     />
   )
 }

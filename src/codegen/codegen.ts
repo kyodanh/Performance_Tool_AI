@@ -5,12 +5,16 @@ import { ProxyData, RequestSnippetSchema } from '@/types'
 import { GeneratorFileData } from '@/types/generator'
 import { CustomCodeValue, ParameterizationRule, TestRule } from '@/types/rules'
 import { DataFile, Variable } from '@/types/testData'
-import { TestOptions, ThinkTime } from '@/types/testOptions'
+import { Pacing, TestOptions, ThinkTime } from '@/types/testOptions'
 import { isBinaryContent, safeBtoa } from '@/utils/format'
 import { groupProxyData } from '@/utils/groups'
 import { getContentTypeWithCharsetHeader } from '@/utils/headers'
 import * as path from '@/utils/path'
-import { requestKey, resolveThinkTime } from '@/utils/thinkTime'
+import {
+  effectiveThinkTime,
+  requestKey,
+  resolveThinkTime,
+} from '@/utils/thinkTime'
 import { exhaustive } from '@/utils/typescript'
 import {
   FILE_MARKER,
@@ -40,6 +44,7 @@ export function generateScript({
   generator,
   scriptPath,
 }: GenerateScriptParams): string {
+  const runtime = generator.options.runtime
   const hasBinaryContent = recording.some(
     ({ request }) => request.content != null && isBinaryContent(request.content)
   )
@@ -69,7 +74,46 @@ export function generateScript({
       execution.vu.tags['iter'] = execution.scenario.iterationInTest
       execution.vu.tags['vu'] = execution.vu.idInTest
       ${generateDataRowTag(generator.testData.files)}
-      ${generateVUCode(recording, generator.rules, generator.options.thinkTime, generator.options.rendezvous, generator.testData.variables, generator.options.loops)}
+      ${wrapPacing(
+        generateVUCode(
+          recording,
+          generator.rules,
+          effectiveThinkTime(
+            generator.options.thinkTime,
+            runtime?.thinkTimeMode
+          ),
+          generator.options.rendezvous,
+          generator.testData.variables,
+          generator.options.loops,
+          runtime?.continueOnError
+        ),
+        runtime?.pacing
+      )}
+    }
+  `
+}
+
+/**
+ * VuGen-style pacing around the iteration. `finally`, because a failed
+ * transaction returns early and still has to be paced.
+ */
+export function wrapPacing(code: string, pacing?: Pacing): string {
+  if (pacing === undefined || pacing.type === 'none') {
+    return code
+  }
+
+  const wait =
+    pacing.type === 'after'
+      ? `sleep(${timingExpression(pacing.timing)})`
+      : `sleep(Math.max(0, ${timingExpression(pacing.timing)} - (Date.now() - iterationStart) / 1000))`
+
+  return `
+    const iterationStart = Date.now()
+    try {
+      ${code}
+    } finally {
+      // Pacing (runtime settings)
+      ${wait}
     }
   `
 }
@@ -270,7 +314,8 @@ export function generateVUCode(
   thinkTime: ThinkTime,
   rendezvous: TestOptions['rendezvous'] = {},
   variables: Variable[] = [],
-  loops: TestOptions['loops'] = {}
+  loops: TestOptions['loops'] = {},
+  continueOnError = false
 ): string {
   const cleanedRecording = cleanupRecording(recording)
   const enabledRules = rules.filter((rule) => rule.enabled)
@@ -308,7 +353,12 @@ export function generateVUCode(
         .map(({ snippet }) => snippet)
         .join('\n')
 
-      return generateGroupSnippet(groupName, requestSnippet, thinkTime)
+      return generateGroupSnippet(
+        groupName,
+        requestSnippet,
+        thinkTime,
+        continueOnError
+      )
     })
     .join('\n')
 
@@ -372,12 +422,15 @@ export function generateRequestSnippetsFromSchemas(
 export function generateGroupSnippet(
   groupName: string,
   requestSnippets: string,
-  thinkTime: ThinkTime
+  thinkTime: ThinkTime,
+  continueOnError = false
 ): string {
+  // Continue on error: the next transaction starts with a clean slate instead
+  // of the iteration ending here.
   return `group('${groupName}', function() {
     ${requestSnippets}
   });
-  if (trans_failed) return;
+  ${continueOnError ? 'trans_failed = false;' : 'if (trans_failed) return;'}
   ${thinkTime.sleepType === 'groups' ? `${generateSleep(thinkTime.timing)}` : ''}`
 }
 
@@ -471,11 +524,20 @@ const RENDEZVOUS_HELPER = `
     `
 
 function generateSleep(timing: ThinkTime['timing']): string {
+  if (timing.type === 'fixed' && timing.value === null) {
+    return ''
+  }
+
+  return `sleep(${timingExpression(timing)})`
+}
+
+/** Seconds, as a JS expression: a number, or a fresh random pick per call. */
+function timingExpression(timing: ThinkTime['timing']): string {
   switch (timing.type) {
     case 'fixed':
-      return timing.value !== null ? `sleep(${timing.value})` : ''
+      return `${timing.value ?? 0}`
     case 'range':
-      return `sleep(Math.random() * (${timing.value.max} - ${timing.value.min}) + ${timing.value.min})`
+      return `(Math.random() * (${timing.value.max} - ${timing.value.min}) + ${timing.value.min})`
     default:
       return exhaustive(timing)
   }

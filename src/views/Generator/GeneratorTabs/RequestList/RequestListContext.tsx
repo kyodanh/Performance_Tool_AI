@@ -20,6 +20,8 @@ interface RequestListContextValue {
   originalRequests: Map<string, ProxyData>
   /** Requests shown in the list but left out of the script. */
   disabledRequestIds: Set<string>
+  /** Moves a request to where another one is. Absent when reordering is off. */
+  onMoveRequest?: (activeId: string, overId: string) => void
 }
 
 const RequestListContext = createContext<RequestListContextValue>({
@@ -41,6 +43,10 @@ export function useSelectedRuleInstance() {
  */
 export function useOriginalRequestInList(id: string) {
   return useContext(RequestListContext).originalRequests.get(id)?.request
+}
+
+export function useMoveRequest() {
+  return useContext(RequestListContext).onMoveRequest
 }
 
 export function useIsRequestDisabled(id: string) {

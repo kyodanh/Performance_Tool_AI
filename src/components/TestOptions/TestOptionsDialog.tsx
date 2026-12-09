@@ -13,12 +13,7 @@ import { LoadProfile } from './LoadProfile'
 import { LoadZones } from './LoadZones'
 import { Thresholds, MetricsConfig } from './Thresholds'
 
-export type TabId =
-  | 'loadProfile'
-  | 'thresholds'
-  | 'thinkTime'
-  | 'http'
-  | 'loadZones'
+export type TabId = 'loadProfile' | 'thresholds' | 'runtime' | 'loadZones'
 
 interface ControlledSlot<T> {
   value: T
@@ -42,15 +37,13 @@ interface TestOptionsDialogProps<M extends string> {
   loadProfile: LoadProfileSlot
   thresholds: ThresholdsSlot<M>
   loadZones?: ControlledSlot<LoadZoneData>
-  thinkTime?: { content: ReactNode }
-  http?: { content: ReactNode }
+  runtime?: { content: ReactNode }
 }
 
 const TAB_LABELS: Record<TabId, string> = {
   loadProfile: 'Load profile',
   thresholds: 'Thresholds',
-  thinkTime: 'Think time',
-  http: 'HTTP',
+  runtime: 'Runtime settings',
   loadZones: 'Load zones',
 }
 
@@ -60,8 +53,7 @@ export function TestOptionsDialog<M extends string>({
   loadProfile,
   thresholds,
   loadZones,
-  thinkTime,
-  http,
+  runtime,
 }: TestOptionsDialogProps<M>) {
   const [selectedTab, setSelectedTab] = useState<TabId>(
     tabs[0] ?? 'loadProfile'
@@ -111,13 +103,8 @@ export function TestOptionsDialog<M extends string>({
                   />
                 </Tabs.Content>
               )}
-              {tabs.includes('thinkTime') && thinkTime && (
-                <Tabs.Content value="thinkTime">
-                  {thinkTime.content}
-                </Tabs.Content>
-              )}
-              {tabs.includes('http') && http && (
-                <Tabs.Content value="http">{http.content}</Tabs.Content>
+              {tabs.includes('runtime') && runtime && (
+                <Tabs.Content value="runtime">{runtime.content}</Tabs.Content>
               )}
               {tabs.includes('loadZones') && loadZones && (
                 <Tabs.Content value="loadZones">

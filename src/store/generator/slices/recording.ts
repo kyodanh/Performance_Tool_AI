@@ -1,4 +1,5 @@
 import { DEFAULT_GROUP_NAME } from '@/constants'
+import { PostmanLink } from '@/schemas/generator/v3/manualRequests'
 import { ProxyData } from '@/types'
 import { requestKey } from '@/utils/thinkTime'
 import { ImmerStateCreator } from '@/utils/typescript'
@@ -20,6 +21,9 @@ interface State {
   // The order groups run in, by name. Set by dragging groups in the request
   // list; groups missing from it keep the order their requests give them.
   groupOrder: string[]
+  // The order requests run in, by occurrence key (recorded) or id (manual).
+  // Set by dragging requests in the list; applied before `groupOrder`.
+  requestOrder: string[]
   // Recorded requests removed from the test, by `requestKey`. Kept as keys
   // rather than ids so the removal survives reloading the recording.
   excludedRequests: string[]
@@ -44,6 +48,8 @@ interface State {
   allowlist: string[]
   showAllowlistDialog: boolean
   includeStaticAssets: boolean
+  // The Postman collection the manual requests follow, when connected.
+  postman: PostmanLink | undefined
 }
 
 interface Actions {
@@ -55,6 +61,11 @@ interface Actions {
     source: NonNullable<ProxyData['source']>,
     requests: ProxyData[]
   ) => void
+  // Applies a Postman sync: the merged list, and requests gone from Postman
+  // switched off rather than deleted so they stay one click from use.
+  applyPostmanSync: (requests: ProxyData[], removedIds: string[]) => void
+  setPostman: (postman: PostmanLink | undefined) => void
+  clearPostmanChanges: () => void
   updateManualRequest: (id: string, request: ProxyData) => void
   removeManualRequest: (id: string) => void
   toggleExcludedRequest: (key: string) => void
@@ -68,6 +79,7 @@ interface Actions {
   renameGroup: (from: string, to: string) => void
   removeGroup: (name: string) => void
   setGroupOrder: (order: string[]) => void
+  setRequestOrder: (order: string[]) => void
   resetRecording: () => void
   setAllowlist: (value: string[]) => void
   setIncludeStaticAssets: (value: boolean) => void
@@ -92,8 +104,10 @@ export const createRecordingSlice: ImmerStateCreator<RecordingSliceStore> = (
   },
   requests: [],
   manualRequests: [],
+  postman: undefined,
   emptyGroups: [],
   groupOrder: [],
+  requestOrder: [],
   excludedRequests: [],
   disabledRequests: [],
   requestOverrides: {},
@@ -167,6 +181,23 @@ export const createRecordingSlice: ImmerStateCreator<RecordingSliceStore> = (
         (key) => !removed.has(key)
       )
     }),
+  applyPostmanSync: (requests, removedIds) =>
+    set((state) => {
+      state.manualRequests = requests
+      state.disabledRequests = [
+        ...new Set([...state.disabledRequests, ...removedIds]),
+      ]
+    }),
+  setPostman: (postman) =>
+    set((state) => {
+      state.postman = postman
+    }),
+  clearPostmanChanges: () =>
+    set((state) => {
+      state.manualRequests.forEach((request) => {
+        delete request.postmanChange
+      })
+    }),
   updateManualRequest: (id: string, request: ProxyData) =>
     set((state) => {
       const index = state.manualRequests.findIndex(
@@ -174,7 +205,12 @@ export const createRecordingSlice: ImmerStateCreator<RecordingSliceStore> = (
       )
 
       if (index !== -1) {
-        state.manualRequests[index] = request
+        // The edit form only knows the request itself: keep what it can't
+        // see (comment, importer source, Postman link) instead of dropping it.
+        state.manualRequests[index] = {
+          ...state.manualRequests[index],
+          ...request,
+        }
       }
     }),
   removeManualRequest: (id: string) =>
@@ -265,11 +301,16 @@ export const createRecordingSlice: ImmerStateCreator<RecordingSliceStore> = (
     set((state) => {
       state.groupOrder = order
     }),
+  setRequestOrder: (order: string[]) =>
+    set((state) => {
+      state.requestOrder = order
+    }),
   resetRecording: () =>
     set((state) => {
       state.requests = []
       state.emptyGroups = []
       state.groupOrder = []
+      state.requestOrder = []
       state.allowlist = []
       state.excludedRequests = []
       state.disabledRequests = []

@@ -43,6 +43,47 @@ export const ThinkTimeSchema = z.object({
   overrides: z.record(z.string(), TimingSchema).optional(),
 })
 
+/**
+ * VuGen's Runtime Settings → Think Time. Applied on top of the think time set
+ * above (global and per request), the way VuGen applies it on top of the
+ * recorded `lr_think_time` calls.
+ */
+export const ThinkTimeModeSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('replay') }),
+  z.object({ type: z.literal('ignore') }),
+  z.object({ type: z.literal('multiply'), factor: z.number().positive() }),
+  // Percent of the set think time, e.g. 50-150.
+  z.object({
+    type: z.literal('random'),
+    min: z.number().nonnegative(),
+    max: z.number().positive(),
+  }),
+])
+
+/** VuGen's Runtime Settings → Pacing: the wait between iterations. */
+export const PacingSchema = z.discriminatedUnion('type', [
+  // Start the next iteration as soon as the previous one ends.
+  z.object({ type: z.literal('none') }),
+  // Wait this long after the previous iteration ends.
+  z.object({ type: z.literal('after'), timing: TimingSchema }),
+  // Start an iteration every this long, counted from the previous start.
+  z.object({ type: z.literal('every'), timing: TimingSchema }),
+])
+
+export const RuntimeSettingsSchema = z.object({
+  thinkTimeMode: ThinkTimeModeSchema,
+  pacing: PacingSchema,
+  // VuGen's "Continue on error": off ends the iteration at the first failed
+  // transaction, on runs the rest of the script anyway.
+  continueOnError: z.boolean(),
+})
+
+export const DEFAULT_RUNTIME_SETTINGS: z.infer<typeof RuntimeSettingsSchema> = {
+  thinkTimeMode: { type: 'replay' },
+  pacing: { type: 'none' },
+  continueOnError: false,
+}
+
 export const CommonOptionsSchema = z.object({
   executor: z.enum(['shared-iterations', 'ramping-vus']),
 })
@@ -89,6 +130,8 @@ export const TestOptionsSchema = z.object({
   // exports. Seconds, not a k6 duration string: VuGen runtime settings and
   // JMeter sampler props both want a plain number.
   httpTimeout: z.number().positive().default(DEFAULT_HTTP_TIMEOUT),
+  // Absent on generators saved before it existed — read as the defaults.
+  runtime: RuntimeSettingsSchema.optional(),
   cloud: z
     .object({
       loadZones: LoadZoneSchema,

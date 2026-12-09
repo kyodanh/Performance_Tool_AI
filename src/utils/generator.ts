@@ -19,6 +19,7 @@ export function createNewGeneratorFile(
     groupMoves: {},
     groupRenames: {},
     groupOrder: [],
+    requestOrder: [],
     options: {
       loadProfile: {
         executor: 'ramping-vus',

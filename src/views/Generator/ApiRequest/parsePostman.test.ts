@@ -44,6 +44,7 @@ describe('parsePostman', () => {
           headers: [{ name: 'content-type', value: 'application/json' }],
           content: '{"email":"a@b.com"}',
           group: 'Default group',
+          name: 'Login',
         },
       ],
     })
@@ -76,6 +77,7 @@ describe('parsePostman', () => {
         headers: [{ name: 'authorization', value: 'Bearer abc' }],
         content: '{"token":"abc"}',
         group: 'Default group',
+        name: '',
       },
     ])
   })
@@ -153,6 +155,7 @@ describe('parsePostman', () => {
       ],
       content: 'name=a%20b',
       group: 'Default group',
+      name: '',
     })
   })
 
@@ -268,6 +271,7 @@ describe('parsePostman', () => {
         headers: [{ name: 'authorization', value: 'Bearer env-token' }],
         content: '',
         group: 'Default group',
+        name: '',
       },
     ])
   })

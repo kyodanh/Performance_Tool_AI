@@ -28,6 +28,7 @@ import { runSummary } from '@/utils/k6/stats'
 import { groupRuns, runLabel } from './Analysis.utils'
 import { AnalysisActions } from './AnalysisActions'
 import { CompareRunsTable } from './CompareRunsTable'
+import { ImportResultsButton } from './ImportResultsButton'
 
 const NO_COMPARE = 'none'
 
@@ -128,25 +129,31 @@ export function Analysis() {
       title="Analysis"
       subTitle={active?.testName}
       actions={
-        <AnalysisActions
-          aiRequest={aiRequest}
-          run={
-            result
-              ? {
-                  stats: result.stats,
-                  testName: result.testName ?? active?.testName ?? 'k6',
-                  label: currentRun ? runLabel(currentRun) : undefined,
-                  sla: result.sla,
-                }
-              : null
-          }
-          testName={result?.testName ?? active?.testName ?? 'k6'}
-          versions={versions.map((run) => ({
-            id: run.id,
-            label: runLabel(run),
-          }))}
-          selectedId={id}
-        />
+        <Flex gap="2">
+          <ImportResultsButton
+            testName={active?.testName}
+            onImported={setSelected}
+          />
+          <AnalysisActions
+            aiRequest={aiRequest}
+            run={
+              result
+                ? {
+                    stats: result.stats,
+                    testName: result.testName ?? active?.testName ?? 'k6',
+                    label: currentRun ? runLabel(currentRun) : undefined,
+                    sla: result.sla,
+                  }
+                : null
+            }
+            testName={result?.testName ?? active?.testName ?? 'k6'}
+            versions={versions.map((run) => ({
+              id: run.id,
+              label: runLabel(run),
+            }))}
+            selectedId={id}
+          />
+        </Flex>
       }
     >
       {active === undefined ? (

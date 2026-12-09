@@ -52,5 +52,25 @@ export const ManualRequestSchema = z.object({
   comment: z.string().optional(),
   group: z.string().optional(),
   // Absent in files written before re-import replaced instead of appended.
-  source: z.literal('vugen').optional(),
+  source: z.enum(['vugen', 'postman']).optional(),
+  // The Postman item this request syncs from, so a renamed URL is still found.
+  postmanName: z.string().optional(),
+  // What the last Postman sync did to this request, shown until cleared.
+  postmanChange: z
+    .object({
+      status: z.enum(['added', 'changed', 'removed']),
+      previousUrl: z.string().optional(),
+      at: z.number(),
+    })
+    .optional(),
 })
+
+// The Postman collection a generator follows. `url` returns the collection
+// JSON (Share → Via API link); `environment` resolves its `{{variables}}`.
+export const PostmanLinkSchema = z.object({
+  url: z.string(),
+  environment: z.record(z.string(), z.string()).default({}),
+  syncedAt: z.number().optional(),
+})
+
+export type PostmanLink = z.infer<typeof PostmanLinkSchema>

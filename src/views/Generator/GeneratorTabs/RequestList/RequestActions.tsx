@@ -3,6 +3,8 @@ import {
   ClipboardPasteIcon,
   FolderPlusIcon,
   PlusIcon,
+  RefreshCwIcon,
+  SparklesIcon,
   UploadIcon,
 } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -13,8 +15,10 @@ import { useGeneratorStore } from '@/store/generator'
 import {
   ApiRequestDialog,
   ImportVuGenDialog,
+  PostmanSyncDialog,
   useImportPostman,
 } from '../../ApiRequest'
+import { ClaudeFixDialog } from '../../ClaudeFixDialog'
 
 import {
   ButtonGroupDivider,
@@ -33,6 +37,11 @@ export function RequestActions() {
   const [isAddingRequest, setIsAddingRequest] = useState(false)
   const [isCreatingGroup, setIsCreatingGroup] = useState(false)
   const [isImportingVuGen, setIsImportingVuGen] = useState(false)
+  const [isSyncingPostman, setIsSyncingPostman] = useState(false)
+  const [isFixingWithClaude, setIsFixingWithClaude] = useState(false)
+  const isPostmanConnected = useGeneratorStore(
+    (store) => store.postman !== undefined
+  )
   const pendingSelection = useRef<(() => void) | null>(null)
 
   // Two things would close a layer opened straight from the menu: the click
@@ -85,6 +94,22 @@ export function RequestActions() {
           </DropdownMenu.Item>
           <DropdownMenu.Item
             onSelect={() => {
+              pendingSelection.current = () => setIsSyncingPostman(true)
+            }}
+          >
+            <RefreshCwIcon />
+            Postman sync…
+          </DropdownMenu.Item>
+          <DropdownMenu.Item
+            onSelect={() => {
+              pendingSelection.current = () => setIsFixingWithClaude(true)
+            }}
+          >
+            <SparklesIcon />
+            Fix with Claude…
+          </DropdownMenu.Item>
+          <DropdownMenu.Item
+            onSelect={() => {
               pendingSelection.current = () => setIsImportingVuGen(true)
             }}
           >
@@ -117,6 +142,36 @@ export function RequestActions() {
 
       <ButtonGroupDivider />
 
+      <IconButtonWithTooltip
+        tooltip={
+          isPostmanConnected
+            ? 'Postman sync (connected)'
+            : 'Connect a Postman collection'
+        }
+        variant="ghost"
+        color={isPostmanConnected ? 'green' : 'gray'}
+        size="1"
+        css={buttonGroupItemCss}
+        onClick={() => setIsSyncingPostman(true)}
+      >
+        <RefreshCwIcon />
+      </IconButtonWithTooltip>
+
+      <ButtonGroupDivider />
+
+      <IconButtonWithTooltip
+        tooltip="Fix with Claude: run 1 VU, fix tokens and correlation"
+        variant="ghost"
+        color="gray"
+        size="1"
+        css={buttonGroupItemCss}
+        onClick={() => setIsFixingWithClaude(true)}
+      >
+        <SparklesIcon />
+      </IconButtonWithTooltip>
+
+      <ButtonGroupDivider />
+
       <GroupNamePopover
         open={isCreatingGroup}
         onOpenChange={setIsCreatingGroup}
@@ -142,6 +197,12 @@ export function RequestActions() {
       )}
       {isImportingVuGen && (
         <ImportVuGenDialog open onOpenChange={setIsImportingVuGen} />
+      )}
+      {isSyncingPostman && (
+        <PostmanSyncDialog open onOpenChange={setIsSyncingPostman} />
+      )}
+      {isFixingWithClaude && (
+        <ClaudeFixDialog open onOpenChange={setIsFixingWithClaude} />
       )}
     </Flex>
   )

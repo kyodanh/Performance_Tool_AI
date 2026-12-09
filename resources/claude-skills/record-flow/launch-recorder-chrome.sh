@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Launch a Chrome that k6 Studio's proxy records, with CDP open so agents can drive it.
-# Usage: scripts/launch-recorder-chrome.sh [url] [cdp-port]
+# Usage: launch-recorder-chrome.sh [url] [cdp-port]
 set -euo pipefail
 
 URL="${1:-about:blank}"

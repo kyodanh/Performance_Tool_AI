@@ -186,7 +186,16 @@ export async function readRunResult(id: string): Promise<RunResult | null> {
   const filePath = path.join(getResultsPath(), path.basename(id))
 
   try {
-    return JSON.parse(await readFile(filePath, 'utf-8')) as RunResult
+    const result = JSON.parse(await readFile(filePath, 'utf-8')) as RunResult
+
+    // Results can hold other JSON (e.g. a k6 --summary-export) with no stats.
+    if (typeof result?.stats !== 'object' || result.stats === null) {
+      log.warn('Not a saved run result, skipping', id)
+
+      return null
+    }
+
+    return result
   } catch (error) {
     log.error('Failed to read the run result', error)
 

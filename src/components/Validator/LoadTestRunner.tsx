@@ -27,7 +27,6 @@ import { useLoadRunStore } from '@/store/loadRun'
 import { MachineSample } from '@/types/systemMetrics'
 import { LoadProfileExecutorOptions } from '@/types/testOptions'
 import {
-  describeProfile,
   isRunnableProfile,
   peakVus,
   profileSeconds,
@@ -42,7 +41,8 @@ import { ExecutionDetails } from './ExecutionDetails'
 import { ExportReportButton } from './ExportReportButton'
 import { formatDuration } from './format'
 import { SaveRunButton } from './SaveRunButton'
-import { ScheduleBuilder } from './ScheduleBuilder'
+import { PanelTitle, ScheduleBuilder } from './ScheduleBuilder'
+import { ScheduleChart } from './ScheduleChart'
 import { SlaPanel } from './SlaPanel'
 import { SlaBadge } from './SlaSection'
 
@@ -58,6 +58,12 @@ interface LoadTestRunnerProps {
   name?: string
   /** Profile to seed the form with, when the caller knows it (a generator). */
   profile?: LoadProfileExecutorOptions
+  /**
+   * Renders the script for the chosen profile. Set for browser tests, whose
+   * profile must live in the script: `--vus`/`--stage` would replace the
+   * scenario that carries the `browser` option.
+   */
+  renderContent?: (profile: LoadProfileExecutorOptions) => Promise<string>
 }
 
 /**
@@ -70,6 +76,7 @@ export function LoadTestRunner({
   content,
   name,
   profile: initialProfile,
+  renderContent,
 }: LoadTestRunnerProps) {
   // The run itself lives in the main process, so its state lives in a store
   // that outlives this panel — see `@/store/loadRun`.
@@ -174,22 +181,23 @@ export function LoadTestRunner({
 
     startRun()
 
-    await window.studio.script
-      .runLoadTest({
+    try {
+      await window.studio.script.runLoadTest({
         path: scriptPath,
-        content,
+        content: renderContent ? await renderContent(profile) : content,
         name: testName,
         verbose,
         httpDebug,
         useLocalGenerator,
         ...(sla.enabled ? { sla } : {}),
-        ...(override ? toProfileOverrides(profile) : {}),
+        ...(override && !renderContent ? toProfileOverrides(profile) : {}),
       })
-      .catch((error: Error) => {
-        failRun(error.message)
-      })
+    } catch (error) {
+      failRun(error instanceof Error ? error.message : String(error))
+    }
   }, [
     content,
+    renderContent,
     override,
     profile,
     verbose,
@@ -342,7 +350,7 @@ export function LoadTestRunner({
         <ScrollArea
           scrollbars="vertical"
           css={css`
-            flex: 0 0 320px;
+            flex: 0 0 400px;
             border-right: 1px solid var(--gray-5);
             padding-right: var(--space-3);
           `}
@@ -356,25 +364,10 @@ export function LoadTestRunner({
                 disabled={isRunning}
               />
               <Card size="2" mt="3">
-                <details
-                  css={css`
-                    summary {
-                      cursor: pointer;
-                      font-size: var(--font-size-1);
-                      color: var(--gray-11);
-                    }
-                  `}
-                >
-                  <summary>About the load profile</summary>
-                  <Text as="p" size="1" color="gray" mt="2">
-                    A gradual start becomes a linear ramp of the same length —
-                    k6 interpolates between stages instead of stepping. Running
-                    until completion runs one iteration per VU.
-                  </Text>
-                </details>
-                <Text as="p" size="1" color="gray" mt="2">
-                  k6 runs: {describeProfile(profile)}
-                </Text>
+                <Flex direction="column" gap="2">
+                  <PanelTitle>Schedule graph</PanelTitle>
+                  <ScheduleChart profile={profile} elapsed={stats?.elapsed} />
+                </Flex>
               </Card>
               <details
                 css={css`

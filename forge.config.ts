@@ -114,6 +114,7 @@ const config: ForgeConfig = {
       './resources/replay.js',
       './resources/k6-testing.js',
       './resources/loadGenerator',
+      './resources/claude-skills',
       ...getPlatformSpecificResources(),
     ],
     // Windows signing relies on the Azure Trusted Signing tool. Only enable it
